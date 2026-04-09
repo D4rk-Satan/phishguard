@@ -1,5 +1,11 @@
 import { NextRequest } from "next/server";
 import { checkAllowlist, checkBlocklist } from "../../../lib/crypto-blocklist";
+import { LRUCache } from 'lru-cache';
+
+const urlCache = new LRUCache<string, { score: number, verdict: string, reasons: string[] }>({
+  max: 500,
+  ttl: 1000 * 60 * 60 * 24 // 24 hours
+});
 
 function calculateEntropy(str: string): number {
   if (!str) return 0;
@@ -9,7 +15,7 @@ function calculateEntropy(str: string): number {
     const char = str[i];
     frequencies[char] = (frequencies[char] || 0) + 1;
   }
-  
+
   let entropy = 0;
   for (const count of Object.values(frequencies)) {
     const p = count / len;
@@ -57,40 +63,115 @@ export async function POST(request: Request) {
       }, { status: 200 });
     }
 
+    const normalizedUrl = parsedUrl.href;
+    try {
+      const cachedResult = urlCache.get(normalizedUrl);
+      if (cachedResult) {
+        return Response.json({ url, ...cachedResult }, { status: 200 });
+      }
+    } catch (err) {
+      console.warn("Cache check failed, falling back to fresh scan:", err);
+    }
+
     let score = 0;
     const reasons: string[] = [];
 
-    // 2) Call Google Safe Browsing API v4
-    const apiKey = process.env.GOOGLE_SAFE_BROWSING_KEY;
-    console.log("Safe Browsing Key status:", apiKey ? "loaded ✓" : "missing ✗");
-    if (!apiKey) {
-      console.warn("GOOGLE_SAFE_BROWSING_KEY is not set. Skipping Safe Browsing check.");
-    } else {
-      try {
-        const response = await fetch(
-          `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              client: { clientId: "phishguard", clientVersion: "1.0.0" },
-              threatInfo: {
-                threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
-                platformTypes: ["ANY_PLATFORM"],
-                threatEntryTypes: ["URL"],
-                threatEntries: [{ url: url }]
-              }
-            })
+    // 2) Call APIs in parallel (Google Safe Browsing, VirusTotal, urlscan.io)
+    const apiCalls: Promise<{ score: number, reason: string } | null>[] = [];
+
+    // Google Safe Browsing
+    const gsApiKey = process.env.GOOGLE_SAFE_BROWSING_KEY;
+    console.log("Safe Browsing Key status:", gsApiKey ? "loaded ✓" : "missing ✗");
+    if (gsApiKey) {
+      apiCalls.push((async () => {
+        try {
+          const response = await fetch(
+            `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${gsApiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                client: { clientId: "phishguard", clientVersion: "1.0.0" },
+                threatInfo: {
+                  threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
+                  platformTypes: ["ANY_PLATFORM"],
+                  threatEntryTypes: ["URL"],
+                  threatEntries: [{ url: url }]
+                }
+              })
+            }
+          );
+          if (!response.ok) return null;
+          const data = await response.json();
+          if (data.matches && data.matches.length > 0) {
+            return { score: 60, reason: "Flagged by Google Safe Browsing: " + data.matches[0].threatType };
           }
-        );
-        const data = await response.json();
-        console.log("Safe Browsing response:", JSON.stringify(data));
-        if (data.matches && data.matches.length > 0) {
-          score += 60;
-          reasons.push("Flagged by Google Safe Browsing: " + data.matches[0].threatType);
+        } catch (err) {
+          console.error("Error calling Google Safe Browsing API:", err);
         }
-      } catch (err) {
-        console.error("Error calling Google Safe Browsing API:", err);
+        return null;
+      })());
+    } else {
+      console.warn("GOOGLE_SAFE_BROWSING_KEY is not set. Skipping Safe Browsing check.");
+    }
+
+    // VirusTotal
+    const vtApiKey = process.env.VIRUSTOTAL_API_KEY;
+    if (vtApiKey) {
+      apiCalls.push((async () => {
+        try {
+          // Base64 encode URL without padding for v3 API
+          const base64url = Buffer.from(url).toString('base64').replace(/=/g, '');
+          const response = await fetch(`https://www.virustotal.com/api/v3/urls/${base64url}`, {
+            headers: { 'x-apikey': vtApiKey }
+          });
+          if (!response.ok) return null;
+          const data = await response.json();
+          const malicious = data.data?.attributes?.last_analysis_stats?.malicious || 0;
+          if (malicious > 2) {
+            return { score: 50, reason: `Flagged as malicious by ${malicious} vendors on VirusTotal` };
+          }
+        } catch (err) {
+          console.error("Error calling VirusTotal API:", err);
+        }
+        return null;
+      })());
+    }
+
+    // urlscan.io
+    const urlscanApiKey = process.env.URLSCAN_API_KEY;
+    if (urlscanApiKey) {
+      apiCalls.push((async () => {
+        try {
+          const response = await fetch(`https://urlscan.io/api/v1/search/?q=domain:${hostname}`, {
+            headers: { 'API-Key': urlscanApiKey }
+          });
+          if (!response.ok) return null;
+          const data = await response.json();
+
+          if (data.results && data.results.length > 0) {
+            // Check if any recent scan for the domain is malicious
+            const isMalicious = data.results.some((r: any) =>
+              r.verdicts?.overall?.malicious === true || r.verdicts?.urlscan?.malicious === true || (r.result && typeof r.result === 'string' && r.result.includes('malicious'))
+            );
+            if (isMalicious) {
+              return { score: 40, reason: "Recent scan on urlscan.io flagged domain as malicious" };
+            }
+          }
+        } catch (err) {
+          console.error("Error calling urlscan.io API:", err);
+        }
+        return null;
+      })());
+    }
+
+    const settledResults = await Promise.allSettled(apiCalls);
+    for (const res of settledResults) {
+      if (res.status === 'fulfilled' && res.value) {
+        score += res.value.score;
+        reasons.push(res.value.reason);
+      } else if (res.status === 'rejected') {
+        console.error("One of the parallel API calls failed:", res.reason);
       }
     }
 
@@ -155,7 +236,7 @@ export async function POST(request: Request) {
     // Exclude the dots to measure the entropy of characters in the domain
     const domainWithoutDots = hostname.replace(/\./g, '');
     const entropy = calculateEntropy(domainWithoutDots);
-    
+
     if (entropy > 3.8) {
       score += 40;
       reasons.push(`High Shannon entropy (${entropy.toFixed(2)}) indicating a potentially suspicious or DGA generated domain`);
@@ -190,6 +271,12 @@ export async function POST(request: Request) {
       verdict = "block";
     } else if (score >= 40) {
       verdict = "warn";
+    }
+
+    try {
+      urlCache.set(normalizedUrl, { score, verdict, reasons });
+    } catch (err) {
+      console.warn("Saving to cache failed:", err);
     }
 
     return Response.json({
