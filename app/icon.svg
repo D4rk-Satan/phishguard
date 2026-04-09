@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
-  <text x="50%" y="55%" dominant-baseline="central" text-anchor="middle" fill="#c084fc" font-family="-apple-system, sans-serif" font-weight="900" font-size="14">PG</text>
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path 
+    d="M64 10L110.765 37V91L64 118L17.2346 91V37L64 10Z" 
+    stroke="#00FFFF" 
+    stroke-width="6" 
+    stroke-linejoin="round"
+  />
+
+  <path d="M40 64H88" stroke="#FF00FF" stroke-width="8" stroke-linecap="round">
+     <animate attributeName="stroke-width" values="8;4;8" dur="1.5s" repeatCount="indefinite" />
+  </path>
+  
+  <path d="M50 48H78" stroke="#00FFFF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+  <path d="M50 80H78" stroke="#00FFFF" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
 </svg>
