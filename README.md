@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🛡️ PhishGuard — Real-Time Phishing Detection Platform
 
-## Getting Started
+PhishGuard is a **high-performance, real-time phishing detection system** designed to protect users from malicious URLs, fraudulent links, and digital scams.
 
-First, run the development server:
+Using **forensic-level analysis + heuristic engines + ML models**, PhishGuard identifies threats in seconds — *before you click*.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+🔗 **Live Demo:** https://phishguard-tau.vercel.app/  
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📊 Key Metrics
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- 🚫 **70+ phishing domains** actively blocked  
+- 🔗 **25+ blockchain networks** protected  
+- 🛡️ **5 detection layers** running in parallel  
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 🚀 Features
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 🔍 Forensic URL Scanning
+Runs **55+ security checks in under 3 seconds**, including:
+- SSL verification  
+- WHOIS data analysis  
+- Domain age detection  
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 🧠 Heuristic Rule Engine
+Analyzes the **“DNA” of a website** to detect:
+- Brand impersonation  
+- Fake banking / UPI portals  
+- Typosquatting (e.g., `paytm.com` vs `paytn.com`)  
 
-## Deploy on Vercel
+### 🧰 Comprehensive Toolset
+- 🔐 SSL Certificate Checker  
+- 🌐 DNS Lookup (A, MX, TXT records)  
+- 🔑 Password Breach Detection  
+- 📱 QR Code Scanner (safe decoding before redirect)  
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 🇮🇳 Built for India
+Specialized detection for:
+- Fake IRCTC booking scams  
+- KYC fraud (SBI / HDFC)  
+- UPI scams (Paytm / PhonePe)  
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### ⚡ No Login Required
+Get instant protection with **free scans — no account needed**
+
+---
+
+## 🧠 How It Works
+
+PhishGuard performs a **multi-layered forensic analysis**:
+
+1. **URL Parsing** → Detects suspicious structure & patterns  
+2. **SSL Verification** → Flags expired or fake certificates  
+3. **Domain Reputation** → WHOIS + newly registered domain checks  
+4. **Heuristic Analysis** → Identifies phishing patterns  
+5. **Community Intelligence** → Aggregates threat reports  
+
+---
+
+## 🏗️ Tech Stack
+
+**Frontend**
+- Next.js / React  
+- Tailwind CSS  
+- Framer Motion (Cyberpunk UI)
+
+**Backend**
+- Python (FastAPI)  
+
+**Detection Engine**
+- Machine Learning Models  
+- Heuristic Rule Engine  
+
+**APIs**
+- VirusTotal  
+- Custom forensic engines  
+
+**Deployment**
+- Vercel  
+
+---
+
+
+**🔬 Detection Layers**
+
+- PhishGuard uses 5 parallel detection layers:
+
+- URL structure analysis
+- Domain intelligence (WHOIS, DNS)
+- SSL validation
+- Heuristic rules
+- Machine learning classification
